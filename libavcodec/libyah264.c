@@ -45,6 +45,7 @@ typedef struct Yah264Context {
     int   trellis_opt;
     float aq_strength;
     float psy_rd;
+    int   sc_threshold;
     char *mastering_display;
     char *cll;
 
@@ -397,6 +398,9 @@ static av_cold int yah264_init(AVCodecContext *avctx)
         p->keyint = avctx->gop_size;
     if (avctx->keyint_min >= 0)
         p->keyint_min = avctx->keyint_min;
+    /* the library's 0 is its default, not off */
+    if (ctx->sc_threshold >= 0)
+        p->scenecut = ctx->sc_threshold ? ctx->sc_threshold : YAH264_SCENECUT_OFF;
     if (avctx->max_b_frames >= 0)
         p->bframes = avctx->max_b_frames;
     /* refs, unlike gop_size and max_b_frames, has a POSITIVE default: an
@@ -836,6 +840,8 @@ static const AVOption options[] = {
       AV_OPT_TYPE_FLOAT, { .dbl = -1 }, -1, 4, VE },
     { "psy-rd", "psychovisual RD strength (-1 = default)", OFFSET(psy_rd),
       AV_OPT_TYPE_FLOAT, { .dbl = -1 }, -1, 4, VE },
+    { "sc_threshold", "scene cut sensitivity: 0 off, higher cuts more (-1 = preset default)", OFFSET(sc_threshold),
+      AV_OPT_TYPE_INT, { .i64 = -1 }, -1, INT_MAX, VE },
     { "mastering-display", "mastering display SEI, G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min) "
       "(over side data)", OFFSET(mastering_display), AV_OPT_TYPE_STRING, { .str = NULL }, 0, 0, VE },
     { "cll", "content light level SEI, MaxCLL,MaxFALL in cd/m^2 (over side data)",
