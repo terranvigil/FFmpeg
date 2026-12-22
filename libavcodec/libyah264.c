@@ -45,6 +45,8 @@ typedef struct Yah264Context {
     int   trellis_opt;
     float aq_strength;
     float psy_rd;
+    int   sc_threshold;
+    int   profile;
     char *mastering_display;
     char *cll;
 
@@ -395,6 +397,11 @@ static av_cold int yah264_init(AVCodecContext *avctx)
 
     if (avctx->gop_size > 0)
         p->keyint = avctx->gop_size;
+    if (avctx->keyint_min >= 0)
+        p->keyint_min = avctx->keyint_min;
+    /* the library's 0 is its default, not off */
+    if (ctx->sc_threshold >= 0)
+        p->scenecut = ctx->sc_threshold ? ctx->sc_threshold : YAH264_SCENECUT_OFF;
     if (avctx->max_b_frames >= 0)
         p->bframes = avctx->max_b_frames;
     /* refs, unlike gop_size and max_b_frames, has a POSITIVE default: an
@@ -432,6 +439,21 @@ static av_cold int yah264_init(AVCodecContext *avctx)
     if (ctx->trellis_opt >= 0) p->trellis     = ctx->trellis_opt;
     if (ctx->aq_strength >= 0) p->aq_strength = ctx->aq_strength;
     if (ctx->psy_rd >= 0)      p->psy_rd      = ctx->psy_rd;
+
+    /* The preset's tools narrow to fit a profile; -bf is the caller's own, so
+     * the encoder refuses it. AVCodecContext.profile may only be copied from
+     * the source, and is ignored. */
+    if (ctx->profile != AV_PROFILE_UNKNOWN) {
+        p->profile_idc = ctx->profile;
+        if (ctx->profile == AV_PROFILE_H264_BASELINE) {
+            p->cabac = 0;
+            if (avctx->max_b_frames < 0)
+                p->bframes = 0;
+        }
+        if (ctx->profile == AV_PROFILE_H264_BASELINE ||
+            ctx->profile == AV_PROFILE_H264_MAIN)
+            p->transform8x8 = 0;
+    }
 
     if (avctx->sample_aspect_ratio.num > 0 && avctx->sample_aspect_ratio.den > 0) {
         p->sar_num = avctx->sample_aspect_ratio.num;
@@ -834,6 +856,19 @@ static const AVOption options[] = {
       AV_OPT_TYPE_FLOAT, { .dbl = -1 }, -1, 4, VE },
     { "psy-rd", "psychovisual RD strength (-1 = default)", OFFSET(psy_rd),
       AV_OPT_TYPE_FLOAT, { .dbl = -1 }, -1, 4, VE },
+    { "sc_threshold", "scene cut sensitivity: 0 off, higher cuts more (-1 = preset default)", OFFSET(sc_threshold),
+      AV_OPT_TYPE_INT, { .i64 = -1 }, -1, INT_MAX, VE },
+    { "profile", "H.264 profile; narrows the preset's tools to fit", OFFSET(profile),
+      AV_OPT_TYPE_INT, { .i64 = AV_PROFILE_UNKNOWN }, AV_PROFILE_UNKNOWN, 0xffff, VE, .unit = "profile" },
+#define PROFILE(name, value) \
+    { name, NULL, 0, AV_OPT_TYPE_CONST, { .i64 = value }, 0, 0, VE, .unit = "profile" }
+    PROFILE("baseline", AV_PROFILE_H264_BASELINE),
+    PROFILE("main",     AV_PROFILE_H264_MAIN),
+    PROFILE("high",     AV_PROFILE_H264_HIGH),
+    PROFILE("high10",   AV_PROFILE_H264_HIGH_10),
+    PROFILE("high422",  AV_PROFILE_H264_HIGH_422),
+    PROFILE("high444",  AV_PROFILE_H264_HIGH_444_PREDICTIVE),
+#undef PROFILE
     { "mastering-display", "mastering display SEI, G(x,y)B(x,y)R(x,y)WP(x,y)L(max,min) "
       "(over side data)", OFFSET(mastering_display), AV_OPT_TYPE_STRING, { .str = NULL }, 0, 0, VE },
     { "cll", "content light level SEI, MaxCLL,MaxFALL in cd/m^2 (over side data)",
@@ -852,6 +887,7 @@ static const FFCodecDefault yah264_defaults[] = {
     { "b",  "0"  },   /* no default bitrate: absent selects CRF */
     { "g",  "-1" },
     { "bf", "-1" },
+    { "keyint_min", "-1" },   /* lavc's 25 would pass for a choice */
     { NULL },
 };
 
