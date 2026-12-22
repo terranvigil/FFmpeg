@@ -395,6 +395,8 @@ static av_cold int yah264_init(AVCodecContext *avctx)
 
     if (avctx->gop_size > 0)
         p->keyint = avctx->gop_size;
+    if (avctx->keyint_min >= 0)
+        p->keyint_min = avctx->keyint_min;
     if (avctx->max_b_frames >= 0)
         p->bframes = avctx->max_b_frames;
     /* refs, unlike gop_size and max_b_frames, has a POSITIVE default: an
@@ -852,6 +854,7 @@ static const FFCodecDefault yah264_defaults[] = {
     { "b",  "0"  },   /* no default bitrate: absent selects CRF */
     { "g",  "-1" },
     { "bf", "-1" },
+    { "keyint_min", "-1" },   /* lavc's 25 would pass for a choice */
     { NULL },
 };
 
