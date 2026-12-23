@@ -715,6 +715,27 @@ static int burst_pop(AVCodecContext *avctx, AVPacket *pkt)
     return 0;
 }
 
+/* Make the next submitted frame an IDR. */
+static int force_keyframe(AVCodecContext *avctx, Yah264Context *ctx)
+{
+    yah264_control_t ev;
+    int ret;
+
+    /* drained so the library's record of applied events stays short */
+    do {
+        yah264_control_init(&ev, YAH264_CTL_KEYFRAME);
+    } while (yah264_encoder_controls_applied(ctx->enc, &ev, 1) > 0);
+
+    yah264_control_init(&ev, YAH264_CTL_KEYFRAME);
+    ret = yah264_encoder_control(ctx->enc, &ev);
+    if (ret != YAH264_CTL_OK) {
+        av_log(avctx, AV_LOG_ERROR, "cannot force a keyframe: %s\n",
+               yah264_control_strerror(ret));
+        return ret == YAH264_CTL_ENOMEM ? AVERROR(ENOMEM) : AVERROR(EINVAL);
+    }
+    return 0;
+}
+
 /* Submit one buffered frame and stash whatever comes back. */
 static int submit_one(AVCodecContext *avctx, AVFrame *f)
 {
@@ -736,6 +757,8 @@ static int submit_one(AVCodecContext *avctx, AVFrame *f)
         pic.plane[i]  = f->data[i];
         pic.stride[i] = f->linesize[i] / (Y264_BIT_DEPTH > 8 ? 2 : 1);
     }
+    if (f->pict_type == AV_PICTURE_TYPE_I && (ret = force_keyframe(avctx, ctx)) < 0)
+        return ret;
     ret = pts_push(ctx, f->pts);
     if (ret < 0)
         return ret;
