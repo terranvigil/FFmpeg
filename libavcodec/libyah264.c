@@ -847,7 +847,7 @@ static const AVOption options[] = {
     { "preset", "speed preset (ultrafast..placebo)", OFFSET(preset),
       AV_OPT_TYPE_STRING, { .str = "medium" }, 0, 0, VE },
     { "crf", "constant rate factor", OFFSET(crf),
-      AV_OPT_TYPE_FLOAT, { .dbl = 23.0 }, 0, 51, VE },
+      AV_OPT_TYPE_FLOAT, { .dbl = 23.0 }, 0.1, 51, VE },   /* no lossless: 0 is the library's "not set" */
     { "subme", "subpel/analysis level (-1 = preset default)", OFFSET(subme),
       AV_OPT_TYPE_INT, { .i64 = -1 }, -1, 11, VE },
     { "trellis", "RDOQ placement: 0 off, 1 final MB, 2 every decision", OFFSET(trellis_opt),
